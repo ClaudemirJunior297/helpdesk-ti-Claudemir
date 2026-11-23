@@ -1,0 +1,14 @@
+# Registro de validação
+
+## Referência: monólito — 23/11/2026
+
+- Python 3.12.14 em ambiente virtual local, dependências originais fixadas.
+- `python -m pytest -q`: **36 passaram**, 1 aviso de depreciação do TestClient.
+- Uvicorn em `127.0.0.1:8000`, banco temporário `baseline.db` (ignorado pelo Git).
+- HTTP real: login de Carla e Ana; abrir com equipamento, atribuir a Carla,
+  comentar, resolver e fechar; tela 200; sem token 401; chamado de outra pessoa 404.
+- Docker não está instalado/disponível neste ambiente. Não confundir os testes
+  com processos Python com uma execução efetiva de Docker Compose.
+
+O diretório `app/` preserva a referência monolítica. A implantação final usará
+somente os projetos em `services/`.
