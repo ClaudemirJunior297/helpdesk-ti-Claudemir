@@ -19,3 +19,11 @@ somente os projetos em `services/`.
 - Teste HTTP com processo real: login, token, dados publicos, permissoes, cadastro e hash.
 - python -m pytest tests/integration -q: 1 passou.
 
+
+## Etapa 2: Inventario
+
+- Segundo projeto independente; seu banco contem apenas ativos.
+- JWT conferido localmente; conta ativa e perfil consultados por HTTP com o token original.
+- Usuarios parado: Inventario responde 503; requisicao sem token continua recebendo 401.
+- python -m pytest tests/integration -q: 3 passaram.
+
