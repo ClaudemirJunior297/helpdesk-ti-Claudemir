@@ -27,3 +27,12 @@ somente os projetos em `services/`.
 - Usuarios parado: Inventario responde 503; requisicao sem token continua recebendo 401.
 - python -m pytest tests/integration -q: 3 passaram.
 
+
+## Etapa 3: Chamados
+
+- Terceiro projeto e banco exclusivos: chamados, comentarios e notificacoes.
+- FKs externas removidas; FK interna de comentario para chamado preservada.
+- HTTP real verifica equipamento/tecnico, SLA, transicoes, comentarios, painel e notificacoes.
+- Quedas de Inventario e Usuarios retornam 503 sem criar chamado parcial; leitura de chamados funciona sem Inventario.
+- python -m pytest tests/integration -q: 5 passaram.
+
