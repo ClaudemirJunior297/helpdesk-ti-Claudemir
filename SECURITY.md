@@ -1,5 +1,39 @@
 # Segurança
 
+## Versão em microsserviços
+
+As proteções abaixo se aplicam aos projetos em `services/`. O diretório `app/`
+é a referência monolítica e não é implantado pelo Compose atual.
+
+- Todos os serviços conferem o JWT localmente; Inventário e Chamados também
+  consultam a conta ativa e o perfil atual em Usuários por HTTP, com o token original.
+- `JWT_SEGREDO` é obrigatório e deve ser idêntico em todos os serviços. Segredo
+  ausente ou menor que 32 caracteres impede a inicialização; não existe fallback
+  aleatório independente nas novas aplicações.
+- Apenas o gateway publica `127.0.0.1:8000`; a rede Docker é interna e cada banco
+  SQLite possui um volume exclusivo. O gateway não monta bancos.
+- Requisições são limitadas a 64 KiB inclusive sem `Content-Length`. A proteção
+  e os cabeçalhos são aplicados em cada serviço e também no gateway.
+- Os destinos HTTP são configurados pelo operador, nunca pelo cliente. Há timeout,
+  não são seguidos redirecionamentos e não são confiados cabeçalhos de proxy recebidos.
+- O bloqueio de login fica em memória em Usuários. Como o cliente imediato é o
+  gateway, o limite por e-mail/endereço agrega os acessos desse e-mail pelo gateway.
+  Réplicas e implantação pública exigem planejamento de um limitador compartilhado.
+- O segredo HS256 compartilhado permite a qualquer serviço comprometido forjar
+  tokens: rede interna e privilégio mínimo reduzem exposição, mas não eliminam
+  esse risco. Uma evolução seria assinatura assimétrica com a chave privada
+  somente em Usuários.
+
+As exceções públicas continuam sendo login, saúde, arquivos da tela e documentação
+quando `DOCS=1`. Os testes verificam segurança diretamente nas APIs, além do gateway.
+Os testes de desenvolvimento que usam portas locais extras não representam a
+exposição de rede do Compose.
+
+O ambiente de aula usa bancos novos. Não foi feita migração nem exclusão do banco
+do monólito. Com `DADOS_EXEMPLO=0` em uma base nova, é necessário provisionar um
+administrador por um procedimento operacional confiável; não há cadastro público
+nem senha de administrador embutida para produção.
+
 Este projeto é didático, mas segue práticas de segurança reais. Esta página
 explica o que já está protegido e o que fica como responsabilidade de quem
 for colocar o sistema em produção.

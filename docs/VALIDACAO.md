@@ -1,5 +1,20 @@
 # Registro de validação
 
+## Resultado final — 23/11/2026
+
+- `python -m pytest -q`: **86 testes passaram** em 820,46 segundos.
+- Distribuição: 36 testes do monólito, 36 contratos originais pelo gateway,
+  12 testes de integração/segurança distribuída e 2 verificações de arquitetura.
+- Um aviso de depreciação do TestClient/httpx, sem falhas.
+- `node --check services/gateway/app/web/app.js` e `git diff --check`: sem erros.
+- Auditoria de dependências de runtime: nenhuma vulnerabilidade conhecida.
+- Fluxo completo pela interface do gateway confirmado no navegador.
+- **Pendente:** executar Docker Compose de verdade. Docker não está disponível
+  nesta máquina; a configuração foi inspecionada/testada estaticamente, mas as
+  imagens, os volumes e a rede Docker ainda precisam da validação em execução.
+- O job de Compose está preparado no GitHub Actions, mas não foi executado:
+  não houve push. O vídeo também precisa ser gravado e seu link inserido no README.
+
 ## Referência: monólito — 23/11/2026
 
 - Python 3.12.14 em ambiente virtual local, dependências originais fixadas.

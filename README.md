@@ -1,155 +1,180 @@
-# HelpDesk TI · versão monolítica
+# HelpDesk TI · Microsserviços
 
-Sistema de chamados de TI (no estilo de um GLPI simplificado), feito em **Python + FastAPI**.
-É a aplicação base da atividade de **Arquitetura de Software**: hoje ela é um **monólito**;
-a missão de cada aluno é transformá-la em **microsserviços** (veja [DESAFIO.md](DESAFIO.md)).
+**Vídeo de demonstração:** pendente de gravação — substitua esta linha pelo link do YouTube não listado ou do Google Drive antes da entrega.
 
-## Telas do sistema
+**Autor:** Claudemir Eustáquio Lemos · Atividade de Arquitetura de Software, Prof. Filipe Cavalcante.
 
-![Demonstração: entrar, abrir, atribuir, resolver e fechar um chamado](docs/demo.gif)
+O HelpDesk foi dividido em três projetos independentes, com um gateway na porta **8000**. A tela, o login, as permissões, o SLA, os comentários, o painel e as notificações foram preservados. A interface também mostra a disponibilidade dos serviços e permite atualizar o painel.
 
-| Login | Painel do técnico | Chamado resolvido |
+[Desafio original](DESAFIO.md) · [Roteiro do vídeo](docs/ROTEIRO_VIDEO.md) · [Registro de validação](docs/VALIDACAO.md) · [Segurança](SECURITY.md)
+
+## Arquitetura
+
+```mermaid
+flowchart TB
+    Navegador["Tela do HelpDesk · localhost:8000"] --> Gateway["API Gateway · única porta publicada"]
+    subgraph Rede["Rede Docker interna"]
+        Gateway -->|"/auth e /usuarios"| Usuarios[Serviço de Usuários]
+        Gateway -->|"/ativos"| Inventario[Serviço de Inventário]
+        Gateway -->|"/chamados e /notificacoes"| Chamados[Serviço de Chamados]
+        Inventario -->|"HTTP: conta ativa + token original"| Usuarios
+        Chamados -->|"HTTP: conta ativa e técnico + token original"| Usuarios
+        Chamados -->|"HTTP: equipamento + token original"| Inventario
+        Usuarios --> BU[(usuarios.db · volume exclusivo)]
+        Inventario --> BI[(inventario.db · volume exclusivo)]
+        Chamados --> BC[(chamados.db · volume exclusivo)]
+    end
+```
+
+| Projeto | Responsabilidade | Tabelas próprias |
 |---|---|---|
-| ![Login](docs/01-login.png) | ![Painel](docs/02-painel.png) | ![Chamado resolvido](docs/03-chamado-resolvido.png) |
+| `services/usuarios` | Login, senhas scrypt, usuários e perfis | `usuarios` |
+| `services/inventario` | Cadastro, consulta e filtro de equipamentos | `ativos` |
+| `services/chamados` | SLA, atribuição, status, comentários, painel e notificações | `chamados`, `comentarios`, `notificacoes` |
+| `services/gateway` | Tela, encaminhamento HTTP, documentação e saúde agregada | Nenhuma |
 
-## O que o sistema faz
+Cada projeto tem seu próprio `Dockerfile`, dependências e pacote `app`. O contexto de construção é a pasta do próprio serviço: nenhuma imagem precisa do código dos outros serviços.
 
-- **Login** com e-mail e senha; cada pessoa vê e faz só o que o seu perfil permite.
-- Cadastra **usuários** e **equipamentos** (inventário de TI).
-- **Abre chamados** com prioridade e calcula o prazo de atendimento (SLA): crítica 4 h, alta 8 h, média 24 h, baixa 72 h.
-- **Atribui** chamados a técnicos, controla o **status** e aceita **comentários**.
-- Registra **notificações** quando um chamado é aberto, atribuído ou resolvido.
-- Mostra um **painel** com totais por status e chamados atrasados.
+Os bancos são **SQLite**, embarcados nos respectivos contêineres, com **três volumes persistentes distintos**. Não é necessário um contêiner de banco adicional para SQLite. Nenhum serviço monta o volume de outro.
 
-### Perfis e permissões
+## Como executar
 
-| Ação | Solicitante | Técnico | Administrador |
-|---|:-:|:-:|:-:|
-| Abrir chamado | ✅ | ✅ | ✅ |
-| Ver chamados | só os seus | todos | todos |
-| Comentar | nos seus | todos | todos |
-| Atribuir e resolver | ❌ | ✅ | ✅ |
-| Fechar ou reabrir um chamado resolvido | os seus | ✅ | ✅ |
-| Cadastrar equipamentos | ❌ | ✅ | ✅ |
-| Cadastrar usuários | ❌ | ❌ | ✅ |
+### Com Docker Compose
 
-## Como rodar
+Pré-requisito: Docker Engine/Desktop em execução, com Docker Compose v2 e contêineres Linux.
 
-**Com Docker**
+Na raiz deste repositório, prepare o segredo **uma única vez**:
+
+```bash
+python scripts/configurar.py
+```
+
+O script cria `.env` com um segredo aleatório forte e preserva um arquivo existente. No ambiente Windows preparado neste trabalho, pode usar `.venv\Scripts\python.exe` no lugar de `python`. O `.env` local já foi preparado e está ignorado pelo Git.
+
+Alternativa sem Python instalado no computador:
+
+```bash
+docker run --rm python:3.12-slim python -c "import secrets; print('JWT_SEGREDO='+secrets.token_urlsafe(48))" > .env
+```
+
+Use essa alternativa somente se ainda não houver `.env`, pois o redirecionamento sobrescreve o arquivo.
+
+Depois, todos os serviços e bancos sobem com:
 
 ```bash
 docker compose up --build
 ```
 
-**Sem Docker** (Python 3.11 ou mais novo)
+Em outro terminal:
 
 ```bash
-pip install -r requirements-dev.txt
-uvicorn app.main:app --reload
+docker compose ps
 ```
 
-Depois abra:
+- Tela: [http://localhost:8000](http://localhost:8000)
+- Swagger unificado: [http://localhost:8000/docs](http://localhost:8000/docs)
+- Disponibilidade: [http://localhost:8000/saude](http://localhost:8000/saude)
 
-- Tela do HelpDesk: http://localhost:8000
-- Documentação da API (Swagger): http://localhost:8000/docs (clique em **Authorize** e cole o token do login)
+Para parar: `docker compose down`. Os volumes são preservados. Não use `down -v` se quiser manter os dados.
 
-### Contas de acesso
+Um serviço pode iniciar sozinho, por exemplo `docker compose up --build usuarios` ou `docker compose up --build chamados`. Chamados inicia e responde à saúde sem os demais; operações que precisam deles retornam 503. Para o fluxo completo, execute o conjunto.
 
-Não é preciso criar conta: o sistema já começa com estes usuários.
-Todos usam a senha **`Helpdesk2026`**.
+### Sem Docker, para desenvolvimento
 
-| E-mail | Perfil | O que pode fazer |
+```bash
+python -m venv .venv
+# Windows PowerShell:
+.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.venv\Scripts\python.exe scripts/configurar.py
+.venv\Scripts\python.exe scripts/iniciar_local.py
+```
+
+No Linux/macOS, use `.venv/bin/python`. O inicializador abre quatro processos: Usuários em 8001, Inventário em 8002, Chamados em 8003 e Gateway em 8000. Todos ficam em `127.0.0.1`; os bancos locais ficam em `.local-data/`, fora do Git. `Ctrl+C` encerra o conjunto.
+
+Essa alternativa valida a aplicação por HTTP, mas **não substitui a validação dos contêineres**. No Compose, somente a porta 8000 é publicada; as portas internas usadas no desenvolvimento não são publicadas.
+
+## Contas de acesso
+
+Com `DADOS_EXEMPLO=1`, bancos novos recebem as contas abaixo e três equipamentos. A senha padrão de aula é **`Helpdesk2026`**, configurável por `SENHA_EXEMPLO` antes da primeira inicialização.
+
+| E-mail | Perfil |
+|---|---|
+| `admin@empresa.com` | Administrador |
+| `carla@empresa.com` | Técnica |
+| `diego@empresa.com` | Técnico |
+| `ana@empresa.com` | Solicitante |
+| `bruno@empresa.com` | Solicitante |
+
+Chamados começa vazio para a demonstração; os três chamados fictícios do monólito não são inseridos na nova base. Mudar `SENHA_EXEMPLO` depois que as contas existem não altera as senhas já gravadas.
+
+## Funcionalidades e permissões
+
+| Ação | Solicitante | Técnico / administrador |
 |---|---|---|
-| `admin@empresa.com` | Administrador | Tudo, inclusive cadastrar usuários |
-| `carla@empresa.com` | Técnica | Ver todos os chamados, atribuir, resolver e cadastrar equipamentos |
-| `diego@empresa.com` | Técnico | O mesmo que a Carla |
-| `ana@empresa.com` | Solicitante | Abrir chamados e ver só os próprios |
-| `bruno@empresa.com` | Solicitante | O mesmo que a Ana |
+| Abrir chamado | Em seu nome | Em seu nome |
+| Ver, comentar e consultar painel | Apenas próprios chamados | Todos |
+| Atribuir e resolver | Não | Sim |
+| Fechar ou reabrir resolvido | Apenas próprio chamado | Sim |
+| Cadastrar equipamento | Não | Sim |
+| Cadastrar usuário | Não | Somente administrador |
+| Consultar notificações | Apenas próprias | Apenas próprias |
 
-Dicas:
+SLA preservado: **crítica 4 h, alta 8 h, média 24 h, baixa 72 h**. O fluxo é `aberto → em_atendimento → resolvido → fechado`; um resolvido pode voltar a atendimento. Atribuir um técnico inicia o atendimento. Chamados fechados não recebem comentários. Comentários e cadastros também estão disponíveis na API/Swagger, como no monólito.
 
-- Para testar o fluxo completo (abrir, atribuir, resolver e fechar), entre como **Carla**.
-- Para testar as permissões, entre como **Ana**: ela não vê os chamados do Bruno.
-- Para trocar a senha de todas as contas, defina `SENHA_EXEMPLO` no arquivo `.env`.
-- As contas só são criadas quando o sistema sobe com `DADOS_EXEMPLO=1` (o padrão), e só na primeira vez, com o banco vazio.
+## Decisões de implementação
 
-> Estas contas têm senha conhecida e servem só para aula. Em produção, use `DADOS_EXEMPLO=0`.
-
-### Configuração
-
-Copie `.env.example` para `.env` e ajuste. O principal é o `JWT_SEGREDO`, que assina os logins.
-O arquivo `.env` nunca deve ir para o GitHub (ele já está no `.gitignore`).
-
-## Testes
-
-```bash
-pytest -q
-```
-
-São 36 testes, incluindo **testes de segurança** (`tests/test_seguranca.py`): login, token falso ou vencido,
-bloqueio de tentativas, permissões por perfil, campos extras e limites de tamanho.
-A cada envio ao GitHub, os testes rodam sozinhos e o `pip-audit` confere se alguma dependência tem falha conhecida.
+1. **Extração incremental.** Primeiro foi executado e testado o monólito; depois Usuários, Inventário e Chamados foram extraídos, com validação HTTP e commits separados. O gateway foi integrado depois. `app/` permanece como referência histórica testável e não entra nas imagens dos serviços.
+2. **Referências externas por ID.** `solicitante_id`, `tecnico_id`, `ativo_id` e `autor_id` não têm FK para outro banco. A FK de comentário para chamado continua no mesmo banco. Chamados verifica equipamento e técnico por HTTP antes de gravar a operação.
+3. **Timeout e falhas.** As chamadas entre serviços têm timeout de 2 segundos por operação de rede; o gateway usa 15 segundos para comportar chamadas encadeadas. Conexão recusada, timeout ou erro de servidor viram 503 com uma mensagem clara. 401, 403, 404 e 422 são preservados. Não há repetição automática de escritas.
+4. **Conta ativa, além do JWT.** Todos os serviços validam assinatura, emissor, expiração e algoritmo localmente. Inventário e Chamados consultam `/auth/eu` em Usuários com o token original para manter a checagem de conta ativa e perfil atual. Isso evita aceitar indefinidamente um perfil antigo, mas torna as operações autenticadas dependentes da disponibilidade de Usuários.
+5. **Gateway restrito.** Encaminha apenas prefixos conhecidos, preserva o token e os parâmetros da consulta e não aceita destinos arbitrários. A interface continua usando URLs relativas. O Swagger reúne os contratos dos três serviços.
+6. **Notificações preservadas, sem fila.** Permanecem no serviço de Chamados. A fila e o quarto serviço são bônus e não foram implementados. Não se afirma que há entrega assíncrona ou isolamento de falhas das notificações.
+7. **Código comum pequeno e independente.** Autenticação e proteção HTTP têm cópias locais para que cada projeto seja construído sozinho. A contrapartida é atualizar todas as cópias ao corrigir segurança; testes diretos cobrem cada serviço. Uma biblioteca versionada seria uma evolução possível.
+8. **Saúde visível.** Cada serviço oferece `/saude`. O gateway agrega os estados e a tela mostra disponibilidade. HTTP 200 na saúde do gateway significa que ele está vivo; o corpo pode indicar `degradado`. Saúde é uma verificação simples, não um diagnóstico completo de banco ou capacidade.
 
 ## Segurança
 
-Veja o que está protegido e o que fazer antes de usar em produção em [SECURITY.md](SECURITY.md).
+- `JWT_SEGREDO` obrigatório, de pelo menos 32 caracteres, vem do ambiente; `.env` nunca é versionado.
+- Somente `127.0.0.1:8000` é publicado no Compose; rede interna e volumes separados.
+- Contêineres executam sem root, com sistema de arquivos somente leitura, sem capacidades extras e com `no-new-privileges`.
+- Senhas scrypt, bloqueio de tentativas de login e mensagens genéricas preservados.
+- Campos extras recusados, autor e solicitante derivados da autenticação, dados públicos sem e-mail.
+- CSP, escape HTML, cabeçalhos de segurança e limite de 64 KiB, inclusive para envio em partes sem `Content-Length`.
+- Como o login passa pelo gateway, o limitador em memória usa o endereço do gateway junto ao e-mail; tentativas desse e-mail por vários clientes compartilham o bloqueio. Uma implantação com réplicas exigiria um limitador compartilhado.
 
-## Arquitetura atual (monólito)
+Veja [SECURITY.md](SECURITY.md) para as limitações e preparação de produção.
 
-Uma aplicação, um banco e uma implantação. O código é dividido em **módulos**, e cada módulo
-só usa a **porta pública** do outro (o arquivo `servico.py`).
+## Testes e evidências
 
-```mermaid
-flowchart TB
-    Tela[Tela do HelpDesk] --> API
-    subgraph API[Aplicação HelpDesk · um processo]
-        Auth[auth]
-        Usuarios[usuarios]
-        Inventario[inventario]
-        Chamados[chamados]
-        Notificacoes[notificacoes]
-        Auth -->|confere a senha| Usuarios
-        Chamados -->|chamada de função| Usuarios
-        Chamados -->|chamada de função| Inventario
-        Chamados -->|chamada de função| Notificacoes
-    end
-    API --> BD[(Banco único)]
+Resultado local final: **86 testes passaram**, com um aviso de depreciação do TestClient.
+A auditoria das dependências de runtime não encontrou vulnerabilidades conhecidas.
+O fluxo completo foi validado também no navegador. A execução real do Docker
+Compose permanece pendente porque Docker não está disponível neste ambiente.
+
+```bash
+python -m pytest -q
+# Somente os contratos originais contra o gateway:
+python -m pytest tests/distribuidos -q
+# Integração, segurança por serviço e falhas reais de processos:
+python -m pytest tests/integration -q
 ```
 
-```
-app/
-├── main.py            # junta os módulos e sobe a aplicação
-├── config.py          # configurações (variáveis de ambiente)
-├── database.py        # conexão com o banco único
-├── seguranca_http.py  # cabeçalhos de segurança e limite de tamanho
-├── erros.py           # erros de negócio
-├── dados_exemplo.py   # dados iniciais (só para aula)
-├── web/               # tela: index.html, app.js, estilo.css
-├── auth/              # senhas (scrypt), tokens JWT, login, limite de tentativas
-├── usuarios/          # modelos, esquemas, repositorio, servico (público), rotas
-├── inventario/
-├── chamados/          # depende de usuarios, inventario e notificacoes
-└── notificacoes/
+Os testes distribuídos iniciam processos Uvicorn reais, fazem chamadas HTTP e usam bancos temporários separados. A preparação dos testes pode inspecionar esses bancos para verificar isolamento; o código dos serviços não acessa bancos alheios.
+
+Com Compose já iniciado, há um roteiro automatizado adicional (cria um chamado de demonstração):
+
+```bash
+python scripts/verificar_compose.py --falha
 ```
 
-Em `app/chamados/servico.py`, os comentários `# vira chamada HTTP` e `# vira evento` marcam
-os pontos que mudam quando o sistema for separado.
+Ele verifica login, permissões, fluxo, comentários e notificações, para o Inventário, verifica 503 e continuidade das listas e inicia o Inventário novamente. Use as contas de exemplo; se mudou a senha, exporte `SENHA_EXEMPLO` no terminal.
 
-## Rotas principais
+O GitHub Actions foi preparado para rodar os testes, auditar dependências e construir/testar o Compose. **Nenhum push foi feito; o workflow ainda não foi executado no GitHub.** Consulte [o registro](docs/VALIDACAO.md) para distinguir resultados efetivamente obtidos de validações pendentes.
 
-Todas exigem login, exceto `/auth/login` e `/saude`.
+![Fluxo concluído pela interface do gateway](docs/microsservicos-validado.jpg)
 
-| Método | Rota | O que faz | Quem pode |
-|---|---|---|---|
-| POST | `/auth/login` | Entra e recebe o token | Todos |
-| GET | `/auth/eu` | Dados de quem está logado | Logado |
-| POST | `/usuarios` | Cria usuário | Admin |
-| GET | `/usuarios` | Lista usuários (sem e-mail) | Logado |
-| POST / GET | `/ativos` | Cria e lista equipamentos | Técnico e admin / logado |
-| POST | `/chamados` | Abre chamado em nome de quem está logado | Logado |
-| GET | `/chamados` | Lista chamados | Logado (solicitante vê só os seus) |
-| GET | `/chamados/painel` | Totais por status e atrasados | Logado |
-| PATCH | `/chamados/{id}/atribuir` | Atribui a um técnico | Técnico e admin |
-| PATCH | `/chamados/{id}/status` | Muda o status | Técnico e admin (solicitante: fechar ou reabrir) |
-| POST | `/chamados/{id}/comentarios` | Comenta no chamado | Envolvidos |
-| GET | `/notificacoes` | Minhas notificações | Logado |
+## Para apresentar ao professor
+
+Explique: “Antes, os módulos conversavam por funções e compartilhavam um banco. Agora cada serviço tem seu processo e seu banco. Chamados precisa pedir dados por HTTP, enviando o token de quem está usando. Ganhei implantação independente e isolamento da falha do Inventário, mas precisei tratar timeout, autenticação entre serviços e referências sem FK.”
+
+Siga o [roteiro de 4 a 6 minutos](docs/ROTEIRO_VIDEO.md). Antes de entregar, valide o Docker neste computador, grave o vídeo, coloque o link no início deste README e revise os commits. O nome sugerido pelo desafio é `helpdesk-microsservicos-<seu-nome>`; este fork manteve seu nome e remoto atuais. Não houve renomeação nem publicação automática.
