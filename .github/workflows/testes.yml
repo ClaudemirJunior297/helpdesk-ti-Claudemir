@@ -19,4 +19,30 @@ jobs:
       - name: Testes (inclui testes de segurança)
         run: pytest -q
       - name: Dependências com falhas conhecidas
-        run: pip-audit -r requirements.txt
+        run: |
+          pip-audit -r requirements.txt
+          for servico in usuarios inventario chamados gateway; do
+            pip-audit -r services/$servico/requirements.txt
+          done
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install httpx==0.28.1
+      - run: python scripts/configurar.py
+      - run: docker compose config --quiet
+      - run: docker compose up --build --wait --wait-timeout 180
+      - run: docker compose ps
+      - run: python scripts/verificar_compose.py --falha
+      - name: Logs para diagnóstico
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Encerrar ambiente temporário
+        if: always()
+        run: docker compose down

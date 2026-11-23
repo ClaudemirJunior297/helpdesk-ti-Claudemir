@@ -1,9 +1,8 @@
 import os
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
 from app import dados_exemplo
@@ -13,7 +12,6 @@ from app.erros import NaoEncontrado, RegraDeNegocio, SemPermissao
 from app.seguranca_http import CabecalhosDeSeguranca
 from app.inventario.rotas import router as inventario_router
 
-WEB = Path(__file__).parent / "web"
 
 
 @asynccontextmanager

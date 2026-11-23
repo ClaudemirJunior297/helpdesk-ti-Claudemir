@@ -1,7 +1,6 @@
 """Proteções aplicadas a todas as respostas HTTP."""
-from fastapi import Request
 from fastapi.responses import JSONResponse
-from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.datastructures import Headers, MutableHeaders
 
 from app.config import TAMANHO_MAXIMO_REQUISICAO
 
@@ -18,20 +17,57 @@ CSP_DOCS = (
 )
 
 
-class CabecalhosDeSeguranca(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next):
-        tamanho = request.headers.get("content-length")
-        if tamanho and (not tamanho.isdigit() or int(tamanho) > TAMANHO_MAXIMO_REQUISICAO):
-            return JSONResponse(status_code=413, content={"detail": "Requisição grande demais."})
+class CabecalhosDeSeguranca:
+    """Limita também corpos chunked, antes de ler mais de 64 KiB."""
+    def __init__(self, app):
+        self.app = app
 
-        resposta = await call_next(request)
-        documentacao = request.url.path in ("/docs", "/redoc", "/openapi.json")
-        resposta.headers["Content-Security-Policy"] = CSP_DOCS if documentacao else CSP_TELA
-        resposta.headers["X-Content-Type-Options"] = "nosniff"
-        resposta.headers["X-Frame-Options"] = "DENY"
-        resposta.headers["Referrer-Policy"] = "no-referrer"
-        resposta.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-        resposta.headers["Cross-Origin-Opener-Policy"] = "same-origin"
-        if request.headers.get("authorization"):
-            resposta.headers["Cache-Control"] = "no-store"
-        return resposta
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        headers = Headers(scope=scope)
+
+        async def enviar(message):
+            if message["type"] == "http.response.start":
+                h = MutableHeaders(scope=message)
+                docs = scope["path"] in ("/docs", "/openapi.json")
+                h["Content-Security-Policy"] = CSP_DOCS if docs else CSP_TELA
+                h["X-Content-Type-Options"] = "nosniff"
+                h["X-Frame-Options"] = "DENY"
+                h["Referrer-Policy"] = "no-referrer"
+                h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+                h["Cross-Origin-Opener-Policy"] = "same-origin"
+                if headers.get("authorization"):
+                    h["Cache-Control"] = "no-store"
+            await send(message)
+
+        async def recusar():
+            resposta = JSONResponse(status_code=413, content={"detail": "Requisição grande demais."})
+            await resposta(scope, receive, enviar)
+
+        tamanho = headers.get("content-length")
+        if tamanho and (not tamanho.isdigit() or int(tamanho) > TAMANHO_MAXIMO_REQUISICAO):
+            return await recusar()
+        partes, total = [], 0
+        while True:
+            mensagem = await receive()
+            if mensagem["type"] == "http.disconnect":
+                return
+            parte = mensagem.get("body", b"")
+            total += len(parte)
+            if total > TAMANHO_MAXIMO_REQUISICAO:
+                return await recusar()
+            partes.append(parte)
+            if not mensagem.get("more_body", False):
+                break
+        corpo = b"".join(partes)
+        entregue = False
+
+        async def receber():
+            nonlocal entregue
+            if not entregue:
+                entregue = True
+                return {"type": "http.request", "body": corpo, "more_body": False}
+            return await receive()
+
+        await self.app(scope, receber, enviar)

@@ -36,3 +36,14 @@ somente os projetos em `services/`.
 - Quedas de Inventario e Usuarios retornam 503 sem criar chamado parcial; leitura de chamados funciona sem Inventario.
 - python -m pytest tests/integration -q: 5 passaram.
 
+
+## Etapa 4: Gateway, Compose e seguranca adicional
+
+- 36 contratos originais executados novamente por HTTP via gateway, mais o teste de queda/recuperacao: 37 passaram.
+- Tokens falsos/vencidos/sem assinatura, limite de corpo chunked e conta desativada verificados diretamente nos servicos: 6 testes passaram, incluindo timeout real e repasse exato do token.
+- Isolamento estatico do Compose e ausencia de modelos de outros dominios: 2 testes passaram.
+- Navegador: login, abrir, atribuir, resolver e fechar via localhost:8000. Indicadores de saude e botao de atualizar conferidos. Evidencia em microsservicos-validado.jpg.
+- Script verificar_compose.py validado contra os processos locais, sem --falha. A variante com Docker ainda esta pendente.
+- pip-audit -r services/chamados/requirements.txt: nenhuma vulnerabilidade conhecida. Esse arquivo contem a uniao das dependencias de runtime usadas nos projetos.
+- Corrigido isolamento do limitador remoto entre testes e conflito de nomes na coleta da suite completa.
+

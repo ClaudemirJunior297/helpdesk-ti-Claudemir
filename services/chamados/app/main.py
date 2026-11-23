@@ -1,19 +1,16 @@
-import os
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
 from app.config import DOCS_ATIVA
-from app.database import Base, SessionLocal, engine
+from app.database import Base, engine
 from app.erros import NaoEncontrado, RegraDeNegocio, SemPermissao
 from app.seguranca_http import CabecalhosDeSeguranca
 from app.chamados.rotas import router as chamados_router
 from app.notificacoes.rotas import router as notificacoes_router
 
-WEB = Path(__file__).parent / "web"
 
 
 @asynccontextmanager

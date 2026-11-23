@@ -1,22 +1,71 @@
+x-comum: &comum
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  networks: [interna]
+  restart: unless-stopped
+  healthcheck:
+    test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/saude', timeout=3)"]
+    interval: 15s
+    timeout: 5s
+    retries: 3
+    start_period: 15s
+
+x-ambiente: &ambiente
+  JWT_SEGREDO: ${JWT_SEGREDO:?Crie .env com JWT_SEGREDO de pelo menos 32 caracteres aleatorios}
+  DADOS_EXEMPLO: ${DADOS_EXEMPLO:-1}
+  SENHA_EXEMPLO: ${SENHA_EXEMPLO:-Helpdesk2026}
+  DOCS: ${DOCS:-1}
+  TOKEN_MINUTOS: ${TOKEN_MINUTOS:-60}
+  HTTP_TIMEOUT: "2"
+  USUARIOS_URL: http://usuarios:8000
+  INVENTARIO_URL: http://inventario:8000
+  CHAMADOS_URL: http://chamados:8000
+
 services:
-  helpdesk:
-    build: .
-    ports:
-      - "127.0.0.1:8000:8000"   # só acessível pelo próprio computador
-    env_file:
-      - path: .env
-        required: false
+  usuarios:
+    <<: *comum
+    build: ./services/usuarios
     environment:
-      DADOS_EXEMPLO: ${DADOS_EXEMPLO:-1}
-    volumes:
-      - dados:/dados
-    read_only: true
-    tmpfs:
-      - /tmp
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
+      <<: *ambiente
+      DATABASE_URL: sqlite:////dados/usuarios.db
+    volumes: [usuarios-dados:/dados]
+
+  inventario:
+    <<: *comum
+    build: ./services/inventario
+    environment:
+      <<: *ambiente
+      DATABASE_URL: sqlite:////dados/inventario.db
+    volumes: [inventario-dados:/dados]
+
+  chamados:
+    <<: *comum
+    build: ./services/chamados
+    environment:
+      <<: *ambiente
+      DATABASE_URL: sqlite:////dados/chamados.db
+    volumes: [chamados-dados:/dados]
+
+  gateway:
+    <<: *comum
+    build: ./services/gateway
+    environment: *ambiente
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      usuarios:
+        condition: service_healthy
+      inventario:
+        condition: service_healthy
+      chamados:
+        condition: service_healthy
+
+networks:
+  interna:
+    internal: true
 
 volumes:
-  dados:
+  usuarios-dados:
+  inventario-dados:
+  chamados-dados:

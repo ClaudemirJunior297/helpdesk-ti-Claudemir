@@ -28,10 +28,10 @@ def cluster(tmp_path_factory):
                 'HTTP_TIMEOUT': '0.5', 'PYTHONUNBUFFERED': '1',
                 **{f'{n.upper()}_URL': url for n, url in urls.items()}}
     processos, logs = {}, []
-    def iniciar(nome):
+    def iniciar(nome, extra=None):
         log = (pasta/f'{nome}.log').open('a', encoding='utf-8')
         logs.append(log)
-        env = {**ambiente, 'DATABASE_URL': f'sqlite:///{(pasta / (nome + ".db")).as_posix()}'}
+        env = {**ambiente, 'DATABASE_URL': f'sqlite:///{(pasta / (nome + ".db")).as_posix()}', **(extra or {})}
         processos[nome] = subprocess.Popen(
             [sys.executable, '-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1',
              '--port', urls[nome].rsplit(':', 1)[1], '--no-proxy-headers'],
