@@ -12,3 +12,10 @@
 
 O diretório `app/` preserva a referência monolítica. A implantação final usará
 somente os projetos em `services/`.
+
+## Etapa 1: Usuarios
+
+- Projeto independente em services/usuarios, banco contendo somente usuarios.
+- Teste HTTP com processo real: login, token, dados publicos, permissoes, cadastro e hash.
+- python -m pytest tests/integration -q: 1 passou.
+
