@@ -1,5 +1,28 @@
 # Registro de validação
 
+## Docker Compose concluído — 26/11/2026
+
+- WSL 3.0.5 e Docker Desktop 4.100.1 instalados; Engine 29.9.3 e Compose v5.7.1.
+- `docker compose config --quiet`: configuração válida.
+- `docker compose up --build -d --wait --wait-timeout 180`: concluído com sucesso.
+- `docker compose ps`: Usuários, Inventário, Chamados e Gateway saudáveis.
+- Corrigida a publicação da porta: o gateway precisa também da rede `entrada`;
+  usar somente `internal: true` deixou a porta inacessível na execução real.
+  Os outros três serviços continuam exclusivamente na rede interna.
+- `python scripts/verificar_compose.py --falha`: passou. Verifica tela, login,
+  401 sem token, 404 para chamado alheio, abertura, atribuição, comentário,
+  resolução, fechamento, painel e notificações. Com Inventário parado, listas
+  de usuários e chamados continuam disponíveis e abertura com equipamento
+  responde 503. Após `start inventario`, a consulta de ativos volta a funcionar.
+- Inspeção dos contêineres confirmou: usuário `helpdesk`, raiz somente leitura,
+  três volumes exclusivos e somente `127.0.0.1:8000` publicado pelo gateway.
+- `python -m pytest tests/test_arquitetura.py -q`: 2 testes passaram após o ajuste.
+- A suíte completa de 86 testes permanece registrada abaixo; não foi repetida
+  integralmente nesta etapa, pois a alteração foi na configuração de rede.
+- Pendências de entrega: gravar o vídeo, inserir seu link e revisar antes do push.
+
+Os registros abaixo preservam a situação observada em cada etapa anterior.
+
 ## Resultado final — 23/11/2026
 
 - `python -m pytest -q`: **86 testes passaram** em 820,46 segundos.

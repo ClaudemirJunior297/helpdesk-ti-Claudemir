@@ -51,6 +51,8 @@ services:
   gateway:
     <<: *comum
     build: ./services/gateway
+    # A rede de entrada permite publicar a porta; somente o gateway participa.
+    networks: [entrada, interna]
     environment: *ambiente
     ports: ["127.0.0.1:8000:8000"]
     depends_on:
@@ -62,6 +64,7 @@ services:
         condition: service_healthy
 
 networks:
+  entrada:
   interna:
     internal: true
 

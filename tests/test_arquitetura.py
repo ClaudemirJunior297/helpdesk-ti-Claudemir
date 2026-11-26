@@ -17,9 +17,11 @@ def test_compose_isola_portas_bancos_e_privilegios():
         assert config['environment']['JWT_SEGREDO'].startswith('${JWT_SEGREDO:?')
         assert (ROOT/config['build']/'Dockerfile').exists()
         if nome == 'gateway':
+            assert set(config['networks']) == {'entrada', 'interna'}
             assert config['ports'] == ['127.0.0.1:8000:8000']
             assert 'volumes' not in config
         else:
+            assert config['networks'] == ['interna']
             assert 'ports' not in config
             assert config['environment']['DATABASE_URL'] == f'sqlite:////dados/{nome}.db'
             volumes.extend(config['volumes'])

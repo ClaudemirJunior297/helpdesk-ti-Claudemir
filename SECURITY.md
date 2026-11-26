@@ -11,7 +11,8 @@ As proteções abaixo se aplicam aos projetos em `services/`. O diretório `app/
   ausente ou menor que 32 caracteres impede a inicialização; não existe fallback
   aleatório independente nas novas aplicações.
 - Apenas o gateway publica `127.0.0.1:8000`; a rede Docker é interna e cada banco
-  SQLite possui um volume exclusivo. O gateway não monta bancos.
+  SQLite possui um volume exclusivo. O gateway não monta bancos e é o único
+  participante da rede adicional `entrada`, que permite publicar sua porta local.
 - Requisições são limitadas a 64 KiB inclusive sem `Content-Length`. A proteção
   e os cabeçalhos são aplicados em cada serviço e também no gateway.
 - Os destinos HTTP são configurados pelo operador, nunca pelo cliente. Há timeout,

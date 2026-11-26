@@ -35,7 +35,7 @@ flowchart TB
 
 Cada projeto tem seu próprio `Dockerfile`, dependências e pacote `app`. O contexto de construção é a pasta do próprio serviço: nenhuma imagem precisa do código dos outros serviços.
 
-Os bancos são **SQLite**, embarcados nos respectivos contêineres, com **três volumes persistentes distintos**. Não é necessário um contêiner de banco adicional para SQLite. Nenhum serviço monta o volume de outro.
+Os bancos são **SQLite**, embarcados nos respectivos contêineres, com **três volumes persistentes distintos**. Não é necessário um contêiner de banco adicional para SQLite. Nenhum serviço monta o volume de outro. Somente o gateway participa também da rede `entrada`, necessária para publicar `127.0.0.1:8000`; os três serviços permanecem exclusivamente na rede `interna`.
 
 ## Como executar
 
@@ -148,8 +148,9 @@ Veja [SECURITY.md](SECURITY.md) para as limitações e preparação de produçã
 
 Resultado local final: **86 testes passaram**, com um aviso de depreciação do TestClient.
 A auditoria das dependências de runtime não encontrou vulnerabilidades conhecidas.
-O fluxo completo foi validado também no navegador. A execução real do Docker
-Compose permanece pendente porque Docker não está disponível neste ambiente.
+O fluxo completo foi validado também no navegador. Em **26/11/2026**, a execução real
+do Docker Compose foi concluída: quatro contêineres saudáveis, fluxo completo,
+permissões, falha do Inventário com 503 e recuperação confirmados.
 
 ```bash
 python -m pytest -q
@@ -177,4 +178,4 @@ O GitHub Actions foi preparado para rodar os testes, auditar dependências e con
 
 Explique: “Antes, os módulos conversavam por funções e compartilhavam um banco. Agora cada serviço tem seu processo e seu banco. Chamados precisa pedir dados por HTTP, enviando o token de quem está usando. Ganhei implantação independente e isolamento da falha do Inventário, mas precisei tratar timeout, autenticação entre serviços e referências sem FK.”
 
-Siga o [roteiro de 4 a 6 minutos](docs/ROTEIRO_VIDEO.md). Antes de entregar, valide o Docker neste computador, grave o vídeo, coloque o link no início deste README e revise os commits. O nome sugerido pelo desafio é `helpdesk-microsservicos-<seu-nome>`; este fork manteve seu nome e remoto atuais. Não houve renomeação nem publicação automática.
+Siga o [roteiro de 4 a 6 minutos](docs/ROTEIRO_VIDEO.md). O Docker já foi validado neste computador. Antes de entregar, grave o vídeo, coloque o link no início deste README e revise os commits. O nome sugerido pelo desafio é `helpdesk-microsservicos-<seu-nome>`; este fork manteve seu nome e remoto atuais. Não houve renomeação nem publicação automática.

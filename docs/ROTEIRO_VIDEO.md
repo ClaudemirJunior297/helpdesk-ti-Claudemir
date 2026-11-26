@@ -116,7 +116,7 @@ Não precisa esperar toda a suíte durante o vídeo: pode mostrar uma execução
 
 ## Antes de entregar
 
-1. Concluir a execução real do Compose e conferir todos os contêineres saudáveis.
+1. A execução real do Compose foi validada em 26/11/2026. Antes de gravar, confira novamente `docker compose ps` com todos os contêineres saudáveis.
 2. Revisar os commits e a autoria com `git log --format="%h %an <%ae> %s"`.
 3. Gravar entre 4 e 6 minutos e publicar no YouTube como não listado ou no Drive com acesso pelo link.
 4. Inserir o link real na primeira seção do README. Não usar um link fictício.
